@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>RoutineAI - Workout Plan</title>
+    <style>
+        /* 시스템 초기화 및 미니멀 테마 세팅 */
+        * {
+            box-sizing: border-box; margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body { background-color: #0f172a; color: #f8fafc; padding: 16px; display: flex; justify-content: center; }
+        .app-container { width: 100%; max-width: 430px; background: #1e293b; border-radius: 24px; padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.4); }
+        
+        /* 상단 네비게이션 & 요일 셀렉터 */
+        .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .day-badge { background: linear-gradient(135deg, #3b82f6, #8b5cf6); padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 0.9rem; }
+        .target-title { font-size: 1.25rem; font-weight: 800; color: #fff; margin: 12px 0 20px 0; border-left: 4px solid #38bdf8; padding-left: 10px; }
+        
+        .weekday-tabs { display: flex; justify-content: space-between; background: #0f172a; padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; background: transparent; border: none; color: #64748b; padding: 8px 0; font-size: 0.85rem; font-weight: 600; cursor: pointer; border-radius: 8px; text-align: center; }
+        .tab-btn.active { background: #334155; color: #38bdf8; }
+
+        /* 루틴 섹션 및 카드 스타일 */
+        .section-title { font-size: 0.95rem; font-weight: 700; color: #94a3b8; margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+        .routine-card { background: #26334d; border-radius: 16px; padding: 16px; margin-bottom: 16px; border: 1px solid #334155; }
+        .routine-card.completed { border-color: #10b981; background: #132824; }
+        
+        .ex-item { margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid #334155; }
+        .ex-item:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+        .ex-name { font-size: 1rem; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }
+        .ex-desc { font-size: 0.85rem; color: #94a3b8; line-height: 1.4; }
+        
+        /* 체크 및 인증 버튼 */
+        .done-btn { width: 100%; background: #3b82f6; color: white; border: none; padding: 14px; border-radius: 12px; font-size: 0.95rem; font-weight: 700; margin-top: 8px; cursor: pointer; transition: background 0.2s; }
+        .done-btn:active { background: #2563eb; }
+        .done-btn.success { background: #10b981; }
+
+        /* 주말 전용 단일 루틴 박스 */
+        .weekend-box { background: #2d3a4f; border-radius: 16px; padding: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="weekday-tabs">
+        <button class="tab-btn" onclick="switchDay('Monday')">월</button>
+        <button class="tab-btn" onclick="switchDay('Tuesday')">화</button>
+        <button class="tab-btn" onclick="switchDay('Wednesday')">수</button>
+        <button class="tab-btn" onclick="switchDay('Thursday')">목</button>
+        <button class="tab-btn" onclick="switchDay('Friday')">금</button>
+        <button class="tab-btn" onclick="switchDay('Saturday')">토</button>
+        <button class="tab-btn" onclick="switchDay('Sunday')">일</button>
+    </div>
+
+    <div class="app-header">
+        <div class="day-badge" id="dayLabel">TODAY ROUTINE</div>
+        <div id="liveClock" style="font-size: 0.85rem; color: #94a3b8; font-weight: 600;">17:00</div>
+    </div>
+
+    <div class="target-title" id="targetDisplay">로딩 중...</div>
+
+    <div id="routineContainer"></div>
+</div>
+
+<script>
+    // 노트북에서 추출한 LLM 데이터 적용
+    const routineData = {
+      "Monday": { "target": "가슴 운동 (Chest Day)", "morning": [{ "exercise": "대흉근 스트레칭", "description": "옆으로 누워 팔을 벌리고 몸통을 반대쪽으로 돌려 가슴 근육을 시원하게 늘려줍니다." }, { "exercise": "스파이더맨 자세 & 몸통 회전", "description": "푸쉬업 자세에서 한 발을 앞쪽으로 가져오고 팔을 뻗으며 흉추를 열어 전신을 깨웁니다." }], "evening": [{ "exercise": "플랭크 & 어깨 터치", "description": "엎드린 상태에서 골반을 고정하고 한 손씩 반대쪽 어깨를 터치하며 어깨 안정성을 단단하게 잡습니다." }, { "exercise": "무릎 대고 푸쉬업", "description": "가슴 근육의 수축과 이완을 인지할 수 있도록 무릎을 대고 가볍게 푸쉬업을 수행하여 흉근을 예열합니다." }] },
+      "Tuesday": { "target": "등 운동 (Back Day)", "morning": [{ "exercise": "광배근 스트레칭", "description": "무릎을 꿇고 손을 멀리 뻗어 엉덩이를 뒤로 빼며 겨드랑이 주변(광배근)을 늘려줍니다." }, { "exercise": "소고양이 자세", "description": "네발기기 자세에서 등을 둥글게 말았다가 펴주어 척추 전반의 가동성을 회복합니다." }], "evening": [{ "exercise": "플랭크 로우", "description": "플랭크 자세에서 한 팔씩 가슴 쪽으로 당기며, 코어 고정과 등 근육 활성화를 동시에 만듭니다." }, { "exercise": "견갑골 T, Y, W 운동", "description": "엎드리거나 앉아서 팔을 T, Y, W 모양으로 들어 올려 날개뼈를 조여주어 상체 운동 전 견갑골을 안정화합니다." }] },
+      "Wednesday": { "target": "팔 및 어깨 운동 (Arm & Shoulder Day)", "morning": [{ "exercise": "손목 스트레칭", "description": "손바닥과 손등을 꺾어 몸 쪽으로 당겨주어 프레스 및 팔 운동 전 손목 부상을 예방합니다." }, { "exercise": "견갑골 회전 운동", "description": "앉은 자세에서 날개뼈를 위, 뒤, 아래, 앞으로 둥글게 돌려 어깨 관절에 부드럽게 기름칠을 합니다." }], "evening": [{ "exercise": "다운독 & 어깨 터치", "description": "엉덩이를 높이 들고 팔을 머리 위로 밀어내는 자세로 오버헤드 가동성과 근력을 깨웁니다." }, { "exercise": "사이드 플랭크 & 팔꿈치 펴기", "description": "옆으로 누워 주먹으로 바닥을 누르며 팔꿈치를 펴려고 노력하여 삼두근과 어깨 주변부를 동시에 웜업합니다." }] },
+      "Thursday": { "target": "가슴 운동 (Chest Day)", "morning": [{ "exercise": "이두/가슴 앞쪽 스트레칭", "description": "앉아서 손을 등 뒤로 짚고 가슴을 활짝 열어주며 엉덩이를 앞으로 빼서 가슴과 팔 전면을 늘립니다." }, { "exercise": "런지 앤 보우", "description": "런지 자세에서 만세하며 상체를 세웠다가 숙이는 동작으로 몸통 전면을 길게 열어줍니다." }], "evening": [{ "exercise": "플랭크 앞/옆으로 손 뻗기", "description": "플랭크 자세에서 한 손씩 앞이나 옆으로 멀리 뻗어주며 코어 고정력과 어깨의 버티는 힘을 극대화합니다." }, { "exercise": "일반 푸쉬업", "description": "하체까지 띄운 정자세 푸쉬업을 통해 본운동 전 상체 전면의 텐션을 최고조로 끌어올립니다." }] },
+      "Friday": { "target": "등 운동 (Back Day)", "morning": [{ "exercise": "런지 트위스트", "description": "런지 자세에서 몸통을 회전하며 등과 척추의 뻣뻣함을 시원하게 풀어줍니다." }, { "exercise": "전갈 자세 스트레칭", "description": "엎드린 상태에서 팔을 옆으로 벌리고 한쪽 다리를 반대편 뒤로 넘기며 몸통을 비틀어줍니다." }], "evening": [{ "exercise": "크랩 브릿지", "description": "앉아서 양손을 뒤로 짚고 엉덩이를 천장으로 들어 올리며 후면 근육과 고관절을 강하게 수축시킵니다." }, { "exercise": "엎드려 풀다운 & 슈퍼맨", "description": "상체를 들어 올려 팔을 W자로 당기거나, 교차하는 팔다리를 들어 올리며 등 전체를 예열합니다." }] },
+      "Saturday": { "target": "러닝/사이클 퍼포먼스 향상 (하체)", "routine": [{ "exercise": "개구리 자세 스트레칭", "description": "다리를 벌리고 엎드려 엉덩이를 뒤로 빼 내전근을 늘려주며 고관절의 부드러운 움직임을 돕습니다." }, { "exercise": "고관절 힌지 & 쿼터 스쿼트", "description": "서서 엉덩이만 뒤로 빼는 힌지 동작 후 가볍게 앉는 쿼터 스쿼트로 엉덩이 근육의 개입을 높여줍니다." }, { "exercise": "싱글 레그 데드리프트", "description": "한 발로 균형을 잡고 상체를 숙이며 러닝 시 발생하는 골반 흔들림을 막아주는 밸런스 운동입니다." }, { "exercise": "카프레이즈", "description": "서서 양발 뒤꿈치를 높게 들어 올려 발목의 힘을 길러 종아리 피로를 줄이고 추진력을 더합니다." }] },
+      "Sunday": { "target": "전신 피로 회복 및 협응 리커버리", "routine": [{ "exercise": "햄스트링 및 둔근 스트레칭", "description": "누워서 무릎을 가슴으로 당기거나 꼬아 당겨주어 주말 내내 사용한 하체 후면을 부드럽게 이완합니다." }, { "exercise": "90/90 고관절 내/외회전", "description": "앉아서 양다리를 90도로 만들고 뒷다리를 들었다 내리며 굳어있는 고관절에 윤활유를 칠해줍니다." }, { "exercise": "버드독 & 데드버그", "description": "교차하는 팔다리를 뻗어주며 피로해진 코어의 밸런스를 다시 올바르게 세팅합니다." }, { "exercise": "아머킹 (Inchworm)", "description": "서서 손으로 바닥을 짚고 플랭크 자세까지 기어갔다가 돌아오며 전신 후면을 크게 열어줍니다." }] }
+    };
+
+    const daysMap = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    let selectedDay = daysMap[new Date().getDay()]; // 기본값은 실제 오늘 요일
+
+    // 상단 탭 활성화 상태 변경 함수
+    function updateTabUI() {
+        const buttons = document.querySelectorAll('.tab-btn');
+        const korDays = ["일", "월", "화", "수", "목", "금", "토"];
+        buttons.forEach(btn => {
+            const dayName = daysMap[korDays.indexOf(btn.innerText)];
+            if(dayName === selectedDay) btn.classList.add('active');
+            else btn.classList.remove('active');
+        });
+    }
+
+    // 요일 전환 시 호출
+    function switchDay(day) {
+        selectedDay = day;
+        updateTabUI();
+        renderRoutine();
+    }
+
+    // 루틴 카드 그리기 함수
+    function renderRoutine() {
+        const data = routineData[selectedDay];
+        document.getElementById('targetDisplay').innerText = data.target;
+        
+        // 상단 타이틀 배지 변경 (실제 오늘이면 TODAY, 탭 눌러서 구경하는 거면 해당 요일 표기)
+        const todayDayName = daysMap[new Date().getDay()];
+        document.getElementById('dayLabel').innerText = (selectedDay === todayDayName) ? "TODAY ROUTINE" : `${selectedDay.toUpperCase()}`;
+
+        const container = document.getElementById('routineContainer');
+        container.innerHTML = '';
+
+        // 평일 분할 루틴인 경우 (morning / evening 존재)
+        if(data.morning && data.evening) {
+            container.appendChild(createRoutineCard("🌅 오전 07:00 기상 (10분 루틴)", data.morning, selectedDay + "_AM"));
+            container.appendChild(createRoutineCard("🏋️ 오후 18:00 웨이트 전 예열", data.evening, selectedDay + "_PM"));
+        } else {
+            // 주말 단일 루틴인 경우
+            container.appendChild(createRoutineCard("🔋 주말 스페셜 기능성 루틴", data.routine, selectedDay + "_WEEKEND"));
+        }
+    }
+
+    // 카드 내부 컴포넌트 생성 전용 함수
+    function createRoutineCard(title, list, storageKey) {
+        const card = document.createElement('div');
+        card.className = 'routine-card';
+        
+        let isDone = localStorage.getItem(storageKey) === 'true';
+        if(isDone) card.classList.add('completed');
+
+        let exHtml = `<div class="section-title">${title}</div>`;
+        list.forEach(ex => {
+            exHtml += `
+                <div class="ex-item">
+                    <div class="ex-name">${ex.exercise}</div>
+                    <div class="ex-desc">${ex.description}</div>
+                </div>`;
+        });
+
+        // 완료 버튼 추가
+        const btnText = isDone ? "✓ 루틴 완료됨" : "오늘 루틴 완료인증";
+        const btnClass = isDone ? "done-btn success" : "done-btn";
+        exHtml += `<button class="${btnClass}" onclick="toggleComplete('${storageKey}', this)">${btnText}</button>`;
+        
+        card.innerHTML = exHtml;
+        return card;
+    }
+
+    // 완료 토글 기능 (체크 상태가 스토리지에 박혀 브라우저 꺼도 유지됨)
+    function toggleComplete(key, btn) {
+        const card = btn.parentElement;
+        const isCurrentlyDone = localStorage.getItem(key) === 'true';
+        
+        if(!isCurrentlyDone) {
+            localStorage.setItem(key, 'true');
+            btn.innerText = "✓ 루틴 완료됨";
+            btn.className = "done-btn success";
+            card.classList.add('completed');
+        } else {
+            localStorage.removeItem(key);
+            btn.innerText = "오늘 루틴 완료인증";
+            btn.className = "done-btn";
+            card.classList.remove('completed');
+        }
+    }
+
+    // 시계 및 자동 새로고침용 데이터
+    function updateClock() {
+        const now = new Date();
+        document.getElementById('liveClock').innerText = now.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+    }
+
+    // 앱 켜질 때 초기 구동
+    setInterval(updateClock, 1000);
+    updateClock();
+    updateTabUI();
+    renderRoutine();
+</script>
+</body>
+</html>
